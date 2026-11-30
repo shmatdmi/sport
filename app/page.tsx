@@ -163,19 +163,19 @@ export default function Home() {
         ))}
       </nav>
 
-      <section className="analytics-tables" aria-label="????????? ??????????">
+      <section className="analytics-tables" aria-label="Аналитика тренировок">
         <article className="analytics-card">
-          <div className="table-heading"><div><p className="eyebrow">01 / ?????????</p><h2>???? ?? ????????</h2></div><span>?????</span></div>
-          <div className="table-scroll"><table><thead><tr><th>??????</th><th>??????</th><th>?????</th><th>?????????</th></tr></thead><tbody>
-            <tr><th scope="row">7 ????</th><td>{number.format(data.summary.week.total)}</td><td>{number.format(data.summary.week.previousTotal)}</td><td><Delta value={data.summary.week.changePercent} /></td></tr>
-            <tr><th scope="row">30 ????</th><td>{number.format(data.summary.month.total)}</td><td>{number.format(data.summary.month.previousTotal)}</td><td><Delta value={data.summary.month.changePercent} /></td></tr>
+          <div className="table-heading"><div><p className="eyebrow">01 / СРАВНЕНИЕ</p><h2>Срез по периодам</h2></div><span>ОБЪЁМ</span></div>
+          <div className="table-scroll"><table><thead><tr><th>Период</th><th>Сейчас</th><th>Ранее</th><th>Изменение</th></tr></thead><tbody>
+            <tr><th scope="row">7 дней</th><td>{number.format(data.summary.week.total)}</td><td>{number.format(data.summary.week.previousTotal)}</td><td><Delta value={data.summary.week.changePercent} /></td></tr>
+            <tr><th scope="row">30 дней</th><td>{number.format(data.summary.month.total)}</td><td>{number.format(data.summary.month.previousTotal)}</td><td><Delta value={data.summary.month.changePercent} /></td></tr>
           </tbody></table></div>
-          <p className="table-note">????????? ? ??????????? ??????? ?????????</p>
+          <p className="table-note">Сравнение с предыдущими равными периодами</p>
         </article>
         <article className="analytics-card">
-          <div className="table-heading"><div><p className="eyebrow">02 / ????????? ??????</p><h2>?????????? ?? {data.days} ????</h2></div><span>?????</span></div>
-          <div className="table-scroll"><table><thead><tr><th>?????</th><th>???????? ????</th><th>???????</th><th>?? ??????</th></tr></thead><tbody><tr><td>{number.format(periodTotal)}</td><td>{activeDays} / {data.days}</td><td>{periodSessions}</td><td>{periodSessions ? number.format(Math.round(periodTotal / periodSessions * 10) / 10) : "?"}</td></tr></tbody></table></div>
-          <p className="table-note">??????????? ??? ?????????? ???????</p>
+          <div className="table-heading"><div><p className="eyebrow">02 / ВЫБРАННЫЙ ПЕРИОД</p><h2>Активность за {data.days} дней</h2></div><span>ОБЗОР</span></div>
+          <div className="table-scroll"><table><thead><tr><th>Объём</th><th>Активных дней</th><th>Записей</th><th>На запись</th></tr></thead><tbody><tr><td>{number.format(periodTotal)}</td><td>{activeDays} / {data.days}</td><td>{periodSessions}</td><td>{periodSessions ? number.format(Math.round(periodTotal / periodSessions * 10) / 10) : "—"}</td></tr></tbody></table></div>
+          <p className="table-note">Календарные дни выбранного периода</p>
         </article>
       </section>
       <section className="hero-grid">
@@ -277,13 +277,13 @@ export default function Home() {
 
       <section className="detail-grid">
         <article className="analytics-card">
-          <div className="table-heading"><div><p className="eyebrow">03 / ?? ????</p><h2>????????? 7 ????</h2></div><span>??????</span></div>
-          <div className="table-scroll"><table><thead><tr><th>????</th><th>?????</th><th>???????</th><th>?? ??????</th></tr></thead><tbody>{data.daily.slice(-7).reverse().map((item) => <tr key={item.date}><th scope="row">{new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", timeZone: "Europe/Moscow" }).format(new Date(`${item.date}T12:00:00Z`))}</th><td>{number.format(item.total)}</td><td>{item.sessions}</td><td>{item.sessions ? number.format(Math.round(item.total / item.sessions * 10) / 10) : "?"}</td></tr>)}</tbody></table></div>
+          <div className="table-heading"><div><p className="eyebrow">03 / ПО ДНЯМ</p><h2>Последние 7 дней</h2></div><span>ДЕТАЛИ</span></div>
+          <div className="table-scroll"><table><thead><tr><th>Дата</th><th>Объём</th><th>Записей</th><th>На запись</th></tr></thead><tbody>{data.daily.slice(-7).reverse().map((item) => <tr key={item.date}><th scope="row">{new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", timeZone: "Europe/Moscow" }).format(new Date(`${item.date}T12:00:00Z`))}</th><td>{number.format(item.total)}</td><td>{item.sessions}</td><td>{item.sessions ? number.format(Math.round(item.total / item.sessions * 10) / 10) : "—"}</td></tr>)}</tbody></table></div>
         </article>
         <article className="analytics-card">
-          <div className="table-heading"><div><p className="eyebrow">04 / ?????????</p><h2>????????????? ?? ??????</h2></div><span>??? {data.locations.length}</span></div>
-          {data.locations.length ? <div className="table-scroll"><table><thead><tr><th>?????</th><th>?????</th><th>???? ????? ????</th></tr></thead><tbody>{data.locations.map((item, index) => <tr key={item.name}><th scope="row"><span className="table-rank">{String(index + 1).padStart(2, "0")}</span>{item.name}</th><td>{number.format(item.total)}</td><td>{locationTotal ? Math.round(item.total / locationTotal * 100) : 0}%</td></tr>)}</tbody></table></div> : <p className="table-note">???? ??? ??????</p>}
-          <p className="table-note">???? ????? ?????????? ???? ?? ??? ?????</p>
+          <div className="table-heading"><div><p className="eyebrow">04 / ГЕОГРАФИЯ</p><h2>Распределение по местам</h2></div><span>ТОП {data.locations.length}</span></div>
+          {data.locations.length ? <div className="table-scroll"><table><thead><tr><th>Место</th><th>Объём</th><th>Доля среди топа</th></tr></thead><tbody>{data.locations.map((item, index) => <tr key={item.name}><th scope="row"><span className="table-rank">{String(index + 1).padStart(2, "0")}</span>{item.name}</th><td>{number.format(item.total)}</td><td>{locationTotal ? Math.round(item.total / locationTotal * 100) : 0}%</td></tr>)}</tbody></table></div> : <p className="table-note">Пока нет данных</p>}
+          <p className="table-note">Доля среди показанных мест за всё время</p>
         </article>
       </section>
       <section className="lower-grid">
