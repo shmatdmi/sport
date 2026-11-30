@@ -116,6 +116,10 @@ export default function Home() {
     );
   }
 
+  const periodTotal = data.daily.reduce((sum, item) => sum + item.total, 0);
+  const periodSessions = data.daily.reduce((sum, item) => sum + item.sessions, 0);
+  const activeDays = data.daily.filter((item) => item.sessions > 0).length;
+  const locationTotal = data.locations.reduce((sum, item) => sum + item.total, 0);
   const consistency = Math.min(100, Math.round((data.summary.activeDays30 / 30) * 100));
   const lastUpdated = new Intl.DateTimeFormat("ru-RU", {
     hour: "2-digit", minute: "2-digit", day: "numeric", month: "short",
@@ -159,6 +163,21 @@ export default function Home() {
         ))}
       </nav>
 
+      <section className="analytics-tables" aria-label="????????? ??????????">
+        <article className="analytics-card">
+          <div className="table-heading"><div><p className="eyebrow">01 / ?????????</p><h2>???? ?? ????????</h2></div><span>?????</span></div>
+          <div className="table-scroll"><table><thead><tr><th>??????</th><th>??????</th><th>?????</th><th>?????????</th></tr></thead><tbody>
+            <tr><th scope="row">7 ????</th><td>{number.format(data.summary.week.total)}</td><td>{number.format(data.summary.week.previousTotal)}</td><td><Delta value={data.summary.week.changePercent} /></td></tr>
+            <tr><th scope="row">30 ????</th><td>{number.format(data.summary.month.total)}</td><td>{number.format(data.summary.month.previousTotal)}</td><td><Delta value={data.summary.month.changePercent} /></td></tr>
+          </tbody></table></div>
+          <p className="table-note">????????? ? ??????????? ??????? ?????????</p>
+        </article>
+        <article className="analytics-card">
+          <div className="table-heading"><div><p className="eyebrow">02 / ????????? ??????</p><h2>?????????? ?? {data.days} ????</h2></div><span>?????</span></div>
+          <div className="table-scroll"><table><thead><tr><th>?????</th><th>???????? ????</th><th>???????</th><th>?? ??????</th></tr></thead><tbody><tr><td>{number.format(periodTotal)}</td><td>{activeDays} / {data.days}</td><td>{periodSessions}</td><td>{periodSessions ? number.format(Math.round(periodTotal / periodSessions * 10) / 10) : "?"}</td></tr></tbody></table></div>
+          <p className="table-note">??????????? ??? ?????????? ???????</p>
+        </article>
+      </section>
       <section className="hero-grid">
         <article className="hero-card dark-card">
           <div className="card-heading">
@@ -256,6 +275,17 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="detail-grid">
+        <article className="analytics-card">
+          <div className="table-heading"><div><p className="eyebrow">03 / ?? ????</p><h2>????????? 7 ????</h2></div><span>??????</span></div>
+          <div className="table-scroll"><table><thead><tr><th>????</th><th>?????</th><th>???????</th><th>?? ??????</th></tr></thead><tbody>{data.daily.slice(-7).reverse().map((item) => <tr key={item.date}><th scope="row">{new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", timeZone: "Europe/Moscow" }).format(new Date(`${item.date}T12:00:00Z`))}</th><td>{number.format(item.total)}</td><td>{item.sessions}</td><td>{item.sessions ? number.format(Math.round(item.total / item.sessions * 10) / 10) : "?"}</td></tr>)}</tbody></table></div>
+        </article>
+        <article className="analytics-card">
+          <div className="table-heading"><div><p className="eyebrow">04 / ?????????</p><h2>????????????? ?? ??????</h2></div><span>??? {data.locations.length}</span></div>
+          {data.locations.length ? <div className="table-scroll"><table><thead><tr><th>?????</th><th>?????</th><th>???? ????? ????</th></tr></thead><tbody>{data.locations.map((item, index) => <tr key={item.name}><th scope="row"><span className="table-rank">{String(index + 1).padStart(2, "0")}</span>{item.name}</th><td>{number.format(item.total)}</td><td>{locationTotal ? Math.round(item.total / locationTotal * 100) : 0}%</td></tr>)}</tbody></table></div> : <p className="table-note">???? ??? ??????</p>}
+          <p className="table-note">???? ????? ?????????? ???? ?? ??? ?????</p>
+        </article>
+      </section>
       <section className="lower-grid">
         <article className="activity-card">
           <div className="section-head">
@@ -285,31 +315,7 @@ export default function Home() {
           </div>
         </article>
 
-        <aside className="locations-card">
-          <p className="eyebrow">ГЕОГРАФИЯ</p>
-          <h2>Где был сделан объём</h2>
-          <div className="locations">
-            {data.locations.map((location, index) => {
-              const locationMax = data.locations[0]?.total || 1;
-              return (
-                <div className="location-row" key={location.name}>
-                  <div>
-                    <span>{String(index + 1).padStart(2, "0")}</span>
-                    <strong>{location.name}</strong>
-                    <b>{number.format(location.total)}</b>
-                  </div>
-                  <div className="location-track">
-                    <i style={{ width: `${(location.total / locationMax) * 100}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="month-average">
-            <span>Среднее за 30 дней</span>
-            <strong>{number.format(data.summary.month.average)}<small> / день</small></strong>
-          </div>
-        </aside>
+
       </section>
 
       <footer>
