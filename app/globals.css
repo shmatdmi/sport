@@ -284,3 +284,85 @@ footer { height: 60px; }
   .record-result { grid-column: auto; justify-items: end; text-align: right; padding: 0; }
   footer { height: auto; padding: 20px 0; }
 }
+
+/* One-screen overview */
+.topbar { height: 54px; }
+.intro { padding: 18px 0 14px; gap: 16px; }
+.intro h1 { font-size: clamp(38px, 4.4vw, 58px); }
+.intro .eyebrow { margin-bottom: 7px; font-size: 9px; }
+.intro-copy { max-width: 240px; font-size: 11px; }
+.exercise-tabs button { min-width: 0; padding: 9px 12px; font-size: 12px; }
+.quick-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 8px 0; border: 1px solid var(--line); background: var(--line); gap: 1px; }
+.quick-stats > div { min-width: 0; min-height: 70px; padding: 10px 14px; display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 4px 8px; background: var(--card); }
+.quick-stats > div > span { grid-column: 1 / -1; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .08em; }
+.quick-stats strong { font-size: 23px; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.quick-stats strong small { font-size: 11px; letter-spacing: 0; }
+.quick-stats .delta { padding: 3px 6px; font-size: 9px; }
+.analytics-tables { gap: 8px; margin-top: 8px; }
+.analytics-card { padding: 12px 15px; }
+.table-heading { margin-bottom: 7px; }
+.table-heading .eyebrow { margin-bottom: 4px; font-size: 8px; }
+.table-heading h2 { font-size: 16px; }
+thead th { padding: 5px 6px; font-size: 9px; }
+tbody th, tbody td { padding: 6px; font-size: 11px; }
+.table-note { margin: 6px 5px 0; font-size: 9px; }
+.analysis-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: start; gap: 8px; margin-top: 8px; }
+.chart-card { padding: 14px 16px; margin: 0; }
+.chart-card .section-head h2 { font-size: 18px; }
+.chart-card .section-head .eyebrow { margin-bottom: 4px; font-size: 8px; }
+.range-switch button { width: 38px; height: 28px; }
+.bar-chart { height: 105px; margin-top: 12px; gap: 3px; }
+.bar-column > span { bottom: -24px; font-size: 8px; }
+.chart-footer { margin-top: 29px; padding-top: 7px; font-size: 10px; }
+.chart-footer strong { font-size: 18px; }
+.detail-grid { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.detail-grid .analytics-card { width: 100%; }
+.detail-grid tbody th, .detail-grid tbody td { padding-top: 4px; padding-bottom: 4px; }
+.lower-grid { margin: 8px 0 16px; }
+.activity-card { padding: 12px 15px; }
+.activity-card .section-head h2 { font-size: 17px; }
+.activity-card .eyebrow { margin-bottom: 4px; font-size: 8px; }
+.records { margin-top: 8px; }
+.record { min-height: 46px; gap: 8px; }
+.record-date strong, .record-result strong { font-size: 15px; }
+.record-main strong { font-size: 12px; }
+.record-date span, .record-main span, .record-result span { font-size: 9px; }
+footer { height: 42px; font-size: 8px; }
+@media (max-width: 760px) {
+  .shell { width: calc(100% - 24px); }
+  .intro { padding: 14px 0 10px; }
+  .intro h1 { font-size: clamp(34px, 8vw, 48px); }
+  .intro-copy { display: none; }
+  .exercise-tabs button { flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px; }
+  .exercise-tabs .tab-index { display: none; }
+  .quick-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .quick-stats > div { min-height: 60px; padding: 8px 10px; }
+  .quick-stats strong { font-size: 20px; }
+  .analytics-tables { grid-template-columns: 1fr 1fr; }
+  .analysis-layout { grid-template-columns: 1fr; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .detail-grid .analytics-card { overflow: hidden; }
+  .detail-grid table { min-width: 0; }
+  .detail-grid thead th, .detail-grid tbody th, .detail-grid tbody td { padding-left: 4px; padding-right: 4px; font-size: 9px; }
+  .records { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+  .record { grid-template-columns: 34px minmax(0, 1fr) auto; }
+  footer { height: auto; min-height: 40px; padding: 10px 0; }
+}
+@media (max-width: 480px) {
+  .topbar { height: 48px; }
+  .brand { font-size: 10px; gap: 7px; }
+  .brand-mark { width: 28px; height: 28px; font-size: 11px; }
+  .live-status::after { font-size: 8px; }
+  .intro h1 { font-size: 35px; }
+  .exercise-tabs button { min-width: 74px; }
+  .exercise-tabs button span:not(.tab-index) { font-size: 10px; }
+  .exercise-tabs small { font-size: 9px; }
+  .analytics-tables { grid-template-columns: 1fr; }
+  .table-heading h2 { font-size: 15px; }
+  .analytics-card { padding: 11px 10px; }
+  .analysis-layout { gap: 7px; }
+  .detail-grid { grid-template-columns: 1fr; }
+  .detail-grid table { min-width: 100%; }
+  .detail-grid thead th, .detail-grid tbody th, .detail-grid tbody td { padding-left: 6px; padding-right: 6px; font-size: 10px; }
+  .records { grid-template-columns: 1fr; }
+}

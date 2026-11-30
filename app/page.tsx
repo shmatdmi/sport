@@ -120,7 +120,6 @@ export default function Home() {
   const periodSessions = data.daily.reduce((sum, item) => sum + item.sessions, 0);
   const activeDays = data.daily.filter((item) => item.sessions > 0).length;
   const locationTotal = data.locations.reduce((sum, item) => sum + item.total, 0);
-  const consistency = Math.min(100, Math.round((data.summary.activeDays30 / 30) * 100));
   const lastUpdated = new Intl.DateTimeFormat("ru-RU", {
     hour: "2-digit", minute: "2-digit", day: "numeric", month: "short",
     timeZone: "Europe/Moscow",
@@ -178,64 +177,15 @@ export default function Home() {
           <p className="table-note">Календарные дни выбранного периода</p>
         </article>
       </section>
-      <section className="hero-grid">
-        <article className="hero-card dark-card">
-          <div className="card-heading">
-            <span>ПОСЛЕДНИЕ 7 ДНЕЙ</span>
-            <Delta value={data.summary.week.changePercent} />
-          </div>
-          <div className="hero-number">
-            {number.format(data.summary.week.total)}
-            <small>{exercise === "Бег" ? "единиц" : "повторений"}</small>
-          </div>
-          <div className="comparison">
-            <span>предыдущие 7 дней</span>
-            <strong>{number.format(data.summary.week.previousTotal)}</strong>
-          </div>
-          <div className="accent-slash">/</div>
-        </article>
-
-        <article className="hero-card consistency-card">
-          <div className="card-heading">
-            <span>РЕГУЛЯРНОСТЬ</span>
-            <span>30 ДНЕЙ</span>
-          </div>
-          <div
-            className="consistency-ring"
-            style={{ "--progress": `${consistency * 3.6}deg` } as React.CSSProperties}
-          >
-            <div>
-              <strong>{data.summary.activeDays30}</strong>
-              <span>активных<br />дней</span>
-            </div>
-          </div>
-          <p>{data.summary.sessions30} тренировочных записей за месяц</p>
-        </article>
+      <section className="quick-stats" aria-label="Ключевые показатели">
+        <div><span>7 ДНЕЙ</span><strong>{number.format(data.summary.week.total)}</strong><Delta value={data.summary.week.changePercent} /></div>
+        <div><span>30 ДНЕЙ</span><strong>{number.format(data.summary.month.total)}</strong><Delta value={data.summary.month.changePercent} /></div>
+        <div><span>СРЕДНЕЕ / ДЕНЬ</span><strong>{number.format(data.summary.week.average)}</strong></div>
+        <div><span>СЕРИЯ</span><strong>{data.summary.streak}<small> дн.</small></strong></div>
+        <div><span>ЛУЧШИЙ ПОДХОД</span><strong>{number.format(data.summary.personalBest)}</strong></div>
       </section>
 
-      <section className="metric-grid">
-        <article className="metric-card">
-          <span>В СРЕДНЕМ / ДЕНЬ</span>
-          <strong>{number.format(data.summary.week.average)}</strong>
-          <p>за последние 7 дней</p>
-        </article>
-        <article className="metric-card">
-          <span>ЗА 30 ДНЕЙ</span>
-          <strong>{number.format(data.summary.month.total)}</strong>
-          <p><Delta value={data.summary.month.changePercent} /> к прошлому периоду</p>
-        </article>
-        <article className="metric-card accent-card">
-          <span>ТЕКУЩАЯ СЕРИЯ</span>
-          <strong>{data.summary.streak}<small> дн.</small></strong>
-          <p>дни подряд с активностью</p>
-        </article>
-        <article className="metric-card">
-          <span>ЛУЧШИЙ ПОДХОД</span>
-          <strong>{number.format(data.summary.personalBest)}</strong>
-          <p>максимум за одну запись</p>
-        </article>
-      </section>
-
+      <section className="analysis-layout">
       <section className="chart-card">
         <div className="section-head">
           <div>
@@ -285,6 +235,7 @@ export default function Home() {
           {data.locations.length ? <div className="table-scroll"><table><thead><tr><th>Место</th><th>Объём</th><th>Доля среди топа</th></tr></thead><tbody>{data.locations.map((item, index) => <tr key={item.name}><th scope="row"><span className="table-rank">{String(index + 1).padStart(2, "0")}</span>{item.name}</th><td>{number.format(item.total)}</td><td>{locationTotal ? Math.round(item.total / locationTotal * 100) : 0}%</td></tr>)}</tbody></table></div> : <p className="table-note">Пока нет данных</p>}
           <p className="table-note">Доля среди показанных мест за всё время</p>
         </article>
+      </section>
       </section>
       <section className="lower-grid">
         <article className="activity-card">
