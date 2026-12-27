@@ -20,147 +20,36 @@ const pool =
 if (process.env.NODE_ENV !== "production") globalForPool.sportPool = pool;
 
 const asNumber = (value: unknown) => Number(value || 0);
-const knownExercises = ["Отжимания", "Подтягивания", "Пресс", "Приседания", "Бег"];
-const percent = (current: number, previous: number) =>
-  previous === 0 ? (current === 0 ? 0 : null) : Math.round(((current - previous) / previous) * 100);
-
+const percent = (a: number, b: number) => b === 0 ? (a === 0 ? 0 : null) : Math.round((a - b) / b * 100);
+const key = (d: Date) => d.toISOString().slice(0, 10);
+const shift = (s: string, n: number) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return key(d); };
+const valid = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && key(new Date(`${s}T00:00:00Z`)) === s;
 export async function GET(request: NextRequest) {
-  const requestedDays = Number(request.nextUrl.searchParams.get("days") || 30);
-  const days = [7, 30, 90].includes(requestedDays) ? requestedDays : 30;
-
+  const params = request.nextUrl.searchParams, period = params.get("period") || "month";
+  const lengths: Record<string, number> = { today: 1, yesterday: 1, week: 7, month: 30, "90days": 90, year: 365 };
+  if (!(period in lengths) && period !== "all" && period !== "custom") return NextResponse.json({ error: "Invalid period" }, { status: 400 });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  let end = period === "yesterday" ? shift(today, -1) : today, start = shift(end, -(lengths[period] || 1) + 1);
+  if (period === "custom") { const from = params.get("from"), to = params.get("to"); if (!valid(from) || !valid(to) || from > to) return NextResponse.json({ error: "Invalid date range" }, { status: 400 }); start = from; end = to; }
   try {
-    const totalsResult = await pool.query(
-      `SELECT type_sport AS name, COALESCE(SUM(count_sport), 0)::int AS total
-       FROM public.stat_sport
-       WHERE type_sport IS NOT NULL
-       GROUP BY type_sport
-       ORDER BY total DESC`,
-    );
-
-    const totals = new Map(
-      totalsResult.rows.map((row) => [String(row.name), asNumber(row.total)]),
-    );
-    const requested = request.nextUrl.searchParams.get("exercise") || "Отжимания";
-    const selected = knownExercises.includes(requested) ? requested : "Отжимания";
-
-    const [summaryResult, dailyResult, recentResult, locationResult, datesResult] = await Promise.all([
-      pool.query(
-        `SELECT
-          COALESCE(SUM(count_sport) FILTER (WHERE create_date >= NOW() - INTERVAL '7 days'), 0)::int AS week_total,
-          COALESCE(SUM(count_sport) FILTER (WHERE create_date < NOW() - INTERVAL '7 days' AND create_date >= NOW() - INTERVAL '14 days'), 0)::int AS previous_week,
-          COALESCE(SUM(count_sport) FILTER (WHERE create_date >= NOW() - INTERVAL '30 days'), 0)::int AS month_total,
-          COALESCE(SUM(count_sport) FILTER (WHERE create_date < NOW() - INTERVAL '30 days' AND create_date >= NOW() - INTERVAL '60 days'), 0)::int AS previous_month,
-          COALESCE(SUM(count_sport), 0)::int AS all_time,
-          COUNT(DISTINCT create_date::date) FILTER (WHERE create_date >= NOW() - INTERVAL '30 days')::int AS active_days,
-          COUNT(*) FILTER (WHERE create_date >= NOW() - INTERVAL '30 days')::int AS sessions,
-          COALESCE(MAX(count_sport), 0)::int AS personal_best
-        FROM public.stat_sport
-        WHERE type_sport = $1`,
-        [selected],
-      ),
-      pool.query(
-        `WITH dates AS (
-          SELECT generate_series(CURRENT_DATE - ($2::int - 1), CURRENT_DATE, INTERVAL '1 day')::date AS day
-        ), totals AS (
-          SELECT create_date::date AS day, SUM(count_sport)::int AS total, COUNT(*)::int AS sessions
-          FROM public.stat_sport
-          WHERE type_sport = $1 AND create_date >= CURRENT_DATE - ($2::int - 1)
-          GROUP BY create_date::date
-        )
-        SELECT TO_CHAR(d.day, 'YYYY-MM-DD') AS date,
-               COALESCE(t.total, 0)::int AS total,
-               COALESCE(t.sessions, 0)::int AS sessions
-        FROM dates d LEFT JOIN totals t USING (day)
-        ORDER BY d.day`,
-        [selected, days],
-      ),
-      pool.query(
-        `SELECT id, type_sport AS type, count_sport AS count,
-                location_sport AS location, time_sport AS duration,
-                create_date AS "createdAt"
-         FROM public.stat_sport
-         WHERE type_sport = $1
-         ORDER BY create_date DESC
-         LIMIT 6`,
-        [selected],
-      ),
-      pool.query(
-        `SELECT COALESCE(NULLIF(TRIM(location_sport), ''), 'Не указано') AS name,
-                SUM(count_sport)::int AS total
-         FROM public.stat_sport
-         WHERE type_sport = $1
-         GROUP BY 1
-         ORDER BY total DESC
-         LIMIT 5`,
-        [selected],
-      ),
-      pool.query(
-        `SELECT TO_CHAR(create_date::date, 'YYYY-MM-DD') AS date
-         FROM public.stat_sport
-         WHERE type_sport = $1
-         GROUP BY create_date::date
-         ORDER BY create_date::date DESC`,
-        [selected],
-      ),
+    const list = await pool.query(`SELECT DISTINCT type_sport AS name FROM public.stat_sport WHERE type_sport IS NOT NULL AND type_sport <> '' ORDER BY name`);
+    const exercises = list.rows.map((r) => ({ name: String(r.name), total: 0 }));
+    const requested = params.get("exercise"), selected = exercises.some((x) => x.name === requested) ? requested! : (exercises[0]?.name || "");
+    if (period === "all") { const first = await pool.query(`SELECT TO_CHAR(MIN((create_date AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Moscow')::date), 'YYYY-MM-DD') AS day, TO_CHAR(MAX((create_date AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Moscow')::date), 'YYYY-MM-DD') AS last_day FROM public.stat_sport WHERE type_sport = $1`, [selected]); start = first.rows[0]?.day || today; if (first.rows[0]?.last_day > end) end = first.rows[0].last_day; }
+    const days = Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) + 1;
+    const range = `create_date >= (($2::date::timestamp AT TIME ZONE 'Europe/Moscow') AT TIME ZONE 'UTC') AND create_date < (($3::date::timestamp AT TIME ZONE 'Europe/Moscow') AT TIME ZONE 'UTC')`;
+    const args = [selected, start, shift(end, 1)];
+    const [summary, dailyResult, recent, locations, previous] = await Promise.all([
+      pool.query(`SELECT COALESCE(SUM(count_sport), 0)::float8 AS total, COUNT(*)::int AS sessions, COUNT(DISTINCT (create_date AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Moscow')::date)::int AS active_days, COALESCE(MAX(count_sport), 0)::float8 AS best FROM public.stat_sport WHERE type_sport = $1 AND ${range}`, args),
+      pool.query(`SELECT TO_CHAR((create_date AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Moscow')::date, 'YYYY-MM-DD') AS date, SUM(count_sport)::float8 AS total, COUNT(*)::int AS sessions FROM public.stat_sport WHERE type_sport = $1 AND ${range} GROUP BY 1 ORDER BY 1`, args),
+      pool.query(`SELECT id, type_sport AS type, count_sport AS count, location_sport AS location, time_sport AS duration, create_date AT TIME ZONE 'UTC' AS "createdAt" FROM public.stat_sport WHERE type_sport = $1 AND ${range} ORDER BY create_date DESC LIMIT 6`, args),
+      pool.query(`SELECT COALESCE(NULLIF(TRIM(location_sport), ''), 'Не указано') AS name, SUM(count_sport)::float8 AS total FROM public.stat_sport WHERE type_sport = $1 AND ${range} GROUP BY 1 ORDER BY total DESC LIMIT 5`, args),
+      period === "all" ? Promise.resolve({ rows: [{ total: 0 }] }) : pool.query(`SELECT COALESCE(SUM(count_sport), 0)::float8 AS total FROM public.stat_sport WHERE type_sport = $1 AND ${range}`, [selected, shift(start, -days), start]),
     ]);
-
-    const row = summaryResult.rows[0];
-    const weekTotal = asNumber(row.week_total);
-    const previousWeek = asNumber(row.previous_week);
-    const monthTotal = asNumber(row.month_total);
-    const previousMonth = asNumber(row.previous_month);
-
-    const activityDates = new Set(datesResult.rows.map((item) => item.date));
-    let cursor = new Date();
-    cursor.setHours(0, 0, 0, 0);
-    const todayKey = cursor.toISOString().slice(0, 10);
-    if (!activityDates.has(todayKey)) cursor.setDate(cursor.getDate() - 1);
-    let streak = 0;
-    while (activityDates.has(cursor.toISOString().slice(0, 10))) {
-      streak += 1;
-      cursor.setDate(cursor.getDate() - 1);
-    }
-
-    return NextResponse.json({
-      generatedAt: new Date().toISOString(),
-      selected,
-      days,
-      exercises: knownExercises.map((name) => ({
-        name,
-        total: totals.get(name) || 0,
-      })),
-      summary: {
-        week: {
-          total: weekTotal,
-          average: Math.round(weekTotal / 7),
-          previousTotal: previousWeek,
-          changePercent: percent(weekTotal, previousWeek),
-        },
-        month: {
-          total: monthTotal,
-          average: Math.round(monthTotal / 30),
-          previousTotal: previousMonth,
-          changePercent: percent(monthTotal, previousMonth),
-        },
-        allTime: asNumber(row.all_time),
-        activeDays30: asNumber(row.active_days),
-        sessions30: asNumber(row.sessions),
-        streak,
-        personalBest: asNumber(row.personal_best),
-      },
-      daily: dailyResult.rows.map((item) => ({
-        date: item.date,
-        total: asNumber(item.total),
-        sessions: asNumber(item.sessions),
-      })),
-      recent: recentResult.rows,
-      locations: locationResult.rows.map((item) => ({
-        name: item.name,
-        total: asNumber(item.total),
-      })),
-    });
-  } catch (error) {
-    console.error("Sport statistics query failed", error);
-    return NextResponse.json({ error: "Database is unavailable" }, { status: 503 });
-  }
+    const row = summary.rows[0], total = asNumber(row.total), previousTotal = asNumber(previous.rows[0].total);
+    const map = new Map(dailyResult.rows.map((r) => [r.date, r]));
+    const daily = Array.from({ length: days }, (_, i) => { const date = shift(start, i), r = map.get(date); return { date, total: asNumber(r?.total), sessions: asNumber(r?.sessions) }; });
+    let streak = 0; for (let i = daily.length - 1; i >= 0 && daily[i].sessions > 0; i--) streak++;
+    return NextResponse.json({ generatedAt: new Date().toISOString(), selected, days, exercises, summary: { period: { total, average: Math.round(total / days), previousTotal, changePercent: period === "all" ? null : percent(total, previousTotal) }, comparisonAvailable: period !== "all", activeDays: asNumber(row.active_days), sessions: asNumber(row.sessions), streak, personalBest: asNumber(row.best) }, daily, recent: recent.rows, locations: locations.rows.map((r) => ({ name: r.name, total: asNumber(r.total) })) });
+  } catch (error) { console.error("Sport statistics query failed", error); return NextResponse.json({ error: "Database is unavailable" }, { status: 503 }); }
 }

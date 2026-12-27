@@ -286,6 +286,18 @@ footer { height: 60px; }
 }
 
 /* One-screen overview */
+.dashboard-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.dashboard-filters label { display: grid; gap: 5px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.dashboard-filters select { min-width: 180px; max-width: 100%; padding: 9px 34px 9px 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 13px; letter-spacing: normal; text-transform: none; cursor: pointer; }
+.dashboard-filters input { max-width: 100%; padding: 9px 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 13px; letter-spacing: normal; }
+.bar-chart.long-period { overflow-x: auto; overflow-y: hidden; padding-bottom: 25px; height: 130px; gap: 1px; }
+.long-period .bar-column { flex: 0 0 5px; }
+.long-period .bar-column > span { bottom: -24px; }
+.dashboard-filters > span { align-self: center; font-size: 12px; color: var(--muted); }
+.bar-chart.days-365 { overflow-x: auto; overflow-y: hidden; padding-bottom: 25px; height: 130px; }
+.days-365 .bar-column { flex: 0 0 5px; }
+.bar-chart.days-365 { gap: 1px; }
+.days-365 .bar-column > span { bottom: -24px; }
 .topbar { height: 54px; }
 .intro { padding: 18px 0 14px; gap: 16px; }
 .intro h1 { font-size: clamp(38px, 4.4vw, 58px); }

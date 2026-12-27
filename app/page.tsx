@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Period = {
   total: number;
@@ -15,11 +15,10 @@ type DashboardData = {
   days: number;
   exercises: Array<{ name: string; total: number }>;
   summary: {
-    week: Period;
-    month: Period;
-    allTime: number;
-    activeDays30: number;
-    sessions30: number;
+    period: Period;
+    comparisonAvailable: boolean;
+    activeDays: number;
+    sessions: number;
     streak: number;
     personalBest: number;
   };
@@ -35,7 +34,17 @@ type DashboardData = {
   locations: Array<{ name: string; total: number }>;
 };
 
-const ranges = [7, 30, 90] as const;
+const periods = [
+  { value: "today", label: "Сегодня" },
+  { value: "yesterday", label: "Вчера" },
+  { value: "week", label: "За 7 дней" },
+  { value: "month", label: "За 30 дней" },
+  { value: "90days", label: "За 90 дней" },
+  { value: "year", label: "За год" },
+  { value: "all", label: "За всё время" },
+  { value: "custom", label: "Произвольный диапазон дат" },
+] as const;
+type PeriodValue = (typeof periods)[number]["value"];
 const number = new Intl.NumberFormat("ru-RU");
 
 function Delta({ value }: { value: number | null }) {
@@ -53,7 +62,7 @@ function shortDate(date: string, days: number) {
     day: "numeric",
     month: days > 30 ? "short" : undefined,
     timeZone: "Europe/Moscow",
-  }).format(new Date(`${date}T12:00:00`));
+  }).format(new Date(`${date}T12:00:00Z`));
 }
 
 function DashboardSkeleton() {
@@ -71,32 +80,60 @@ function DashboardSkeleton() {
 }
 
 export default function Home() {
-  const [exercise, setExercise] = useState("Отжимания");
-  const [days, setDays] = useState<(typeof ranges)[number]>(30);
+  const [exercise, setExercise] = useState("");
+  const [period, setPeriod] = useState<PeriodValue>("month");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [ready, setReady] = useState(false);
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const requestId = useRef(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  /* Restore persisted browser state after hydration. */
+  useEffect(() => {
+    const restore = () => {
     try {
-      const response = await fetch(
-        `/api/stats?exercise=${encodeURIComponent(exercise)}&days=${days}`,
-        { cache: "no-store" },
-      );
-      if (!response.ok) throw new Error("Не удалось получить статистику");
-      setData((await response.json()) as DashboardData);
-    } catch {
-      setError("Не удалось связаться с базой данных");
-    } finally {
-      setLoading(false);
-    }
-  }, [days, exercise]);
+      const saved = JSON.parse(localStorage.getItem("sport-filters") || "{}");
+      if (typeof saved.exercise === "string") setExercise(saved.exercise);
+      if (periods.some((item) => item.value === saved.period) && (saved.period !== "custom" || (saved.from && saved.to && saved.from <= saved.to))) setPeriod(saved.period);
+      if (typeof saved.from === "string") setFrom(saved.from);
+      if (typeof saved.to === "string") setTo(saved.to);
+    } catch { /* Ignore unavailable or invalid storage. */ }
+    setReady(true);
+    };
+    restore();
+  }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!ready) return;
+    try { localStorage.setItem("sport-filters", JSON.stringify({ exercise, period, from, to })); } catch { /* Storage is optional. */ }
+  }, [ready, exercise, period, from, to]);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const id = ++requestId.current;
+    try {
+      const response = await fetch(
+        `/api/stats?exercise=${encodeURIComponent(exercise)}&period=${period}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+        { cache: "no-store", signal },
+      );
+      if (!response.ok) throw new Error("Не удалось получить статистику");
+      const result = (await response.json()) as DashboardData;
+      if (!signal?.aborted && id === requestId.current) setData(result);
+    } catch {
+      if (!signal?.aborted && id === requestId.current) setError("Не удалось связаться с базой данных");
+    } finally {
+      if (!signal?.aborted && id === requestId.current) setLoading(false);
+    }
+  }, [period, exercise, from, to]);
+
+  useEffect(() => {
+    if (!ready || (period === "custom" && (!from || !to || from > to))) return;
+    const controller = new AbortController();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load, ready, period, from, to]);
 
   const maxDay = useMemo(
     () => Math.max(1, ...(data?.daily.map((item) => item.total) ?? [1])),
@@ -111,7 +148,7 @@ export default function Home() {
         <p className="eyebrow">МОЙ РИТМ</p>
         <h1>Данные пока<br />не на связи.</h1>
         <p>{error}</p>
-        <button className="primary-button" onClick={() => void load()}>Попробовать снова</button>
+        <button className="primary-button" onClick={() => { setLoading(true); setError(""); void load(); }}>Попробовать снова</button>
       </main>
     );
   }
@@ -149,39 +186,45 @@ export default function Home() {
         </p>
       </section>
 
-      <nav className="exercise-tabs" aria-label="Выбор упражнения">
-        {data.exercises.map((item) => (
-          <button
-            key={item.name}
-            className={exercise === item.name ? "active" : ""}
-            onClick={() => setExercise(item.name)}
-          >
-            <span>{item.name}</span>
-            <small>{number.format(item.total)}</small>
-          </button>
-        ))}
-      </nav>
+      <div className="dashboard-filters" aria-label="Фильтры статистики">
+        <label>Дисциплина
+          <select value={data.selected} onChange={(event) => { setLoading(true); setError(""); setExercise(event.target.value); }}>
+            {data.exercises.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+          </select>
+        </label>
+        <label>Период
+          <select value={period} onChange={(event) => { setLoading(event.target.value !== "custom" || (!!from && !!to && from <= to)); setError(""); setPeriod(event.target.value as PeriodValue); }}>
+            {periods.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        {period === "custom" && <>
+          <label>С <input type="date" value={from} max={to || undefined} onChange={(event) => { setLoading(!!event.target.value && !!to && event.target.value <= to); setFrom(event.target.value); }} /></label>
+          <label>По <input type="date" value={to} min={from || undefined} onChange={(event) => { setLoading(!!from && !!event.target.value && from <= event.target.value); setTo(event.target.value); }} /></label>
+          {(!from || !to || from > to) && <span>Выберите корректный диапазон дат</span>}
+        </>}
+        {loading && <span role="status">Обновляем статистику…</span>}
+        {error && <span role="alert">{error}. Показаны предыдущие данные. <button onClick={() => { setLoading(true); setError(""); void load(); }}>Повторить</button></span>}
+      </div>
 
       <section className="analytics-tables" aria-label="Аналитика тренировок">
         <article className="analytics-card">
           <div className="table-heading"><div><p className="eyebrow">01 / СРАВНЕНИЕ</p><h2>Срез по периодам</h2></div><span>ОБЪЁМ</span></div>
           <div className="table-scroll"><table><thead><tr><th>Период</th><th>Сейчас</th><th>Ранее</th><th>Изменение</th></tr></thead><tbody>
-            <tr><th scope="row">7 дней</th><td>{number.format(data.summary.week.total)}</td><td>{number.format(data.summary.week.previousTotal)}</td><td><Delta value={data.summary.week.changePercent} /></td></tr>
-            <tr><th scope="row">30 дней</th><td>{number.format(data.summary.month.total)}</td><td>{number.format(data.summary.month.previousTotal)}</td><td><Delta value={data.summary.month.changePercent} /></td></tr>
+            <tr><th scope="row">Выбранный период</th><td>{number.format(data.summary.period.total)}</td><td>{data.summary.comparisonAvailable ? number.format(data.summary.period.previousTotal) : "—"}</td><td>{data.summary.comparisonAvailable ? <Delta value={data.summary.period.changePercent} /> : "Нет предыдущего периода"}</td></tr>
           </tbody></table></div>
           <p className="table-note">Сравнение с предыдущими равными периодами</p>
         </article>
         <article className="analytics-card">
-          <div className="table-heading"><div><p className="eyebrow">02 / ВЫБРАННЫЙ ПЕРИОД</p><h2>Активность за {data.days} дней</h2></div><span>ОБЗОР</span></div>
+          <div className="table-heading"><div><p className="eyebrow">02 / ВЫБРАННЫЙ ПЕРИОД</p><h2>Активность за период</h2></div><span>ОБЗОР</span></div>
           <div className="table-scroll"><table><thead><tr><th>Объём</th><th>Активных дней</th><th>Записей</th><th>На запись</th></tr></thead><tbody><tr><td>{number.format(periodTotal)}</td><td>{activeDays} / {data.days}</td><td>{periodSessions}</td><td>{periodSessions ? number.format(Math.round(periodTotal / periodSessions * 10) / 10) : "—"}</td></tr></tbody></table></div>
           <p className="table-note">Календарные дни выбранного периода</p>
         </article>
       </section>
       <section className="quick-stats" aria-label="Ключевые показатели">
-        <div><span>7 ДНЕЙ</span><strong>{number.format(data.summary.week.total)}</strong><Delta value={data.summary.week.changePercent} /></div>
-        <div><span>30 ДНЕЙ</span><strong>{number.format(data.summary.month.total)}</strong><Delta value={data.summary.month.changePercent} /></div>
-        <div><span>СРЕДНЕЕ / ДЕНЬ</span><strong>{number.format(data.summary.week.average)}</strong></div>
-        <div><span>СЕРИЯ</span><strong>{data.summary.streak}<small> дн.</small></strong></div>
+        <div><span>ЗА ПЕРИОД</span><strong>{number.format(data.summary.period.total)}</strong>{data.summary.comparisonAvailable && <Delta value={data.summary.period.changePercent} />}</div>
+        <div><span>ЗАПИСЕЙ</span><strong>{data.summary.sessions}</strong></div>
+        <div><span>СРЕДНЕЕ / ДЕНЬ</span><strong>{number.format(data.summary.period.average)}</strong></div>
+        <div><span>СЕРИЯ ДО КОНЦА ПЕРИОДА</span><strong>{data.summary.streak}<small> дн.</small></strong></div>
         <div><span>ЛУЧШИЙ ПОДХОД</span><strong>{number.format(data.summary.personalBest)}</strong></div>
       </section>
 
@@ -190,21 +233,10 @@ export default function Home() {
         <div className="section-head">
           <div>
             <p className="eyebrow">ДИНАМИКА</p>
-            <h2>{exercise} по дням</h2>
-          </div>
-          <div className="range-switch" aria-label="Период графика">
-            {ranges.map((range) => (
-              <button
-                key={range}
-                className={days === range ? "active" : ""}
-                onClick={() => setDays(range)}
-              >
-                {range}д
-              </button>
-            ))}
+            <h2>{data.selected} по дням</h2>
           </div>
         </div>
-        <div className={`bar-chart days-${days}`} aria-label="График количества повторений по дням">
+        <div className={`bar-chart days-${data.days} ${data.days > 90 ? "long-period" : ""}`} aria-label="График количества повторений по дням">
           {data.daily.map((item, index) => (
             <div className="bar-column" key={item.date}>
               <div className="bar-value">{item.total || ""}</div>
@@ -213,27 +245,27 @@ export default function Home() {
                 style={{ height: `${Math.max(item.total ? 8 : 2, (item.total / maxDay) * 100)}%` }}
                 title={`${item.date}: ${item.total}`}
               />
-              {(days <= 7 || index % (days === 30 ? 5 : 15) === 0) && (
-                <span>{shortDate(item.date, days)}</span>
+              {(data.days <= 7 || index % Math.ceil(data.days / 6) === 0) && (
+                <span>{shortDate(item.date, data.days)}</span>
               )}
             </div>
           ))}
         </div>
         <div className="chart-footer">
-          <span>Суммарно за всё время</span>
-          <strong>{number.format(data.summary.allTime)}</strong>
+          <span>Суммарно за период</span>
+          <strong>{number.format(data.summary.period.total)}</strong>
         </div>
       </section>
 
       <section className="detail-grid">
         <article className="analytics-card">
-          <div className="table-heading"><div><p className="eyebrow">03 / ПО ДНЯМ</p><h2>Последние 7 дней</h2></div><span>ДЕТАЛИ</span></div>
+          <div className="table-heading"><div><p className="eyebrow">03 / ПО ДНЯМ</p><h2>Последние дни периода</h2></div><span>ДЕТАЛИ</span></div>
           <div className="table-scroll"><table><thead><tr><th>Дата</th><th>Объём</th><th>Записей</th><th>На запись</th></tr></thead><tbody>{data.daily.slice(-7).reverse().map((item) => <tr key={item.date}><th scope="row">{new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", timeZone: "Europe/Moscow" }).format(new Date(`${item.date}T12:00:00Z`))}</th><td>{number.format(item.total)}</td><td>{item.sessions}</td><td>{item.sessions ? number.format(Math.round(item.total / item.sessions * 10) / 10) : "—"}</td></tr>)}</tbody></table></div>
         </article>
         <article className="analytics-card">
           <div className="table-heading"><div><p className="eyebrow">04 / ГЕОГРАФИЯ</p><h2>Распределение по местам</h2></div><span>ТОП {data.locations.length}</span></div>
           {data.locations.length ? <div className="table-scroll"><table><thead><tr><th>Место</th><th>Объём</th><th>Доля среди топа</th></tr></thead><tbody>{data.locations.map((item, index) => <tr key={item.name}><th scope="row"><span className="table-rank">{String(index + 1).padStart(2, "0")}</span>{item.name}</th><td>{number.format(item.total)}</td><td>{locationTotal ? Math.round(item.total / locationTotal * 100) : 0}%</td></tr>)}</tbody></table></div> : <p className="table-note">Пока нет данных</p>}
-          <p className="table-note">Доля среди показанных мест за всё время</p>
+          <p className="table-note">Доля среди показанных мест за выбранный период</p>
         </article>
       </section>
       </section>
@@ -247,6 +279,7 @@ export default function Home() {
             <span className="record-count">{data.recent.length}</span>
           </div>
           <div className="records">
+            {!data.recent.length && <p className="table-note">За выбранный период записей нет</p>}
             {data.recent.map((record) => (
               <div className="record" key={record.id}>
                 <div className="record-date">
